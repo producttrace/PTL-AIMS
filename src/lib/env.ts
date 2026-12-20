@@ -8,7 +8,14 @@ const serverEnvSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
   APP_URL: z.url().transform((url) => url.replace(/\/+$/, "")),
+  // Who a member of the public contacts after scanning a found asset. Optional.
+  ASSET_OFFICE_EMAIL: z.preprocess(blankToUndefined, z.email().optional()),
+  ASSET_OFFICE_PHONE: z.preprocess(blankToUndefined, z.string().trim().max(40).optional()),
 });
+
+function blankToUndefined(value: unknown) {
+  return typeof value === "string" && value.trim() === "" ? undefined : value;
+}
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 

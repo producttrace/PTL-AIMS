@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Boxes, PlusCircle, SearchX } from "lucide-react";
+import { Boxes, PlusCircle, Printer, SearchX } from "lucide-react";
 import { AssetStatusBadge } from "@/components/asset-status-badge";
 import { EmptyState } from "@/components/empty-state";
 import { LocalTime } from "@/components/local-time";
@@ -41,11 +41,18 @@ async function RegisterButton() {
   const user = await requireRole(ROLES);
   if (!canRegisterAssets(user.role)) return null;
   return (
-    <Button asChild variant="brand" size="lg" className="h-10">
-      <Link href="/assets/new">
-        <PlusCircle /> Register asset
-      </Link>
-    </Button>
+    <>
+      <Button asChild variant="outline" size="lg" className="h-10">
+        <Link href="/labels">
+          <Printer /> Print labels
+        </Link>
+      </Button>
+      <Button asChild variant="brand" size="lg" className="h-10">
+        <Link href="/assets/new">
+          <PlusCircle /> Register asset
+        </Link>
+      </Button>
+    </>
   );
 }
 

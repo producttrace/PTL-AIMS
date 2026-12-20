@@ -38,6 +38,7 @@
   --brand-red-text: #c00000;
   --brand-yellow: #ffd000;
   --brand-ink: #111114;
+  --label-paper: #ffffff;
 
   /* State */
   --state-good: #166534;
@@ -80,6 +81,7 @@
   --brand-red-text: #ff5a52;
   --brand-yellow: #ffd000;
   --brand-ink: #111114;
+  --label-paper: #ffffff;
 
   --state-good: #4ade80;
   --state-caution: #fbbf24;
@@ -124,6 +126,7 @@
   --color-brand-red-text: var(--brand-red-text);
   --color-brand-yellow: var(--brand-yellow);
   --color-brand-ink: var(--brand-ink);
+  --color-label-paper: var(--label-paper);
 
   --color-state-good: var(--state-good);
   --color-state-caution: var(--state-caution);

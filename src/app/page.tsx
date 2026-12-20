@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Boxes, LogIn, LogOut, QrCode, ShieldCheck } from "lucide-react";
+import { Boxes, LogIn, LogOut, QrCode, ScanLine, ShieldCheck } from "lucide-react";
 import { signOut } from "@/auth";
 import { PtlMark } from "@/components/ptl-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -38,15 +38,19 @@ export default function HomePage() {
           <Card className="rounded-xl shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base font-medium">
-                <QrCode className="text-muted-foreground" /> Coming next
+                <QrCode className="text-muted-foreground" /> Scan a label
               </CardTitle>
               <CardDescription>
-                QR labels, phone scan profiles and the verified, hash-chained history build on the
-                asset register.
+                Any phone camera opens an asset&apos;s profile from its QR label. Signed-in staff can also scan in the
+                app, or look an asset up by its ID.
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <p className="font-mono text-sm text-muted-foreground">AST-000001</p>
+              <Button asChild variant="outline" size="lg" className="h-11">
+                <Link href="/scan">
+                  <ScanLine /> Open the scanner
+                </Link>
+              </Button>
             </CardContent>
           </Card>
         </div>

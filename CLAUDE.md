@@ -94,7 +94,7 @@ The `/a/[assetId]` page shows different data depending on who is looking. Filter
 | "Report found / contact asset office" action | yes | yes | yes |
 | Location (home and current) | **no** | yes | yes |
 | Custodian name | **no** | yes | yes |
-| Custodian contact details | no | no | yes |
+| Custodian contact details | no | yes | yes |
 | Serial number | no | yes | yes |
 | Financial data (cost, value) | no | no | yes |
 | Full event history | no (only "last verified" date) | yes | yes |

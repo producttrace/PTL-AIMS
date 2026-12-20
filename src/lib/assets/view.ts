@@ -23,6 +23,8 @@ export type AssetRecord = {
   acquisitionDate: string | null;
   templateValues: TemplateValues;
   createdAt: Date;
+  /** When the asset was last physically verified, from its history. */
+  lastVerifiedAt: Date | null;
 };
 
 export type AssetFieldView = {
@@ -43,13 +45,15 @@ export type AssetView = {
   department: string;
   /** Technician and up. */
   location?: { home: string; current: string };
-  /** Technician and up; `contact` for staff and admin only. */
+  /** Technician and up, including contact details (so technicians can reach the custodian). */
   custodian?: { name: string | null; contact?: string | null };
   /** Staff and admin only. */
   acquisitionDate?: string | null;
   registeredAt?: Date;
   /** Template fields this viewer may see, in template order. */
   fields: AssetFieldView[];
+  /** Shown to everyone; public viewers get this date instead of the history. */
+  lastVerifiedAt: Date | null;
   /** Public viewers only get the "last verified" date, never the history. */
   canSeeHistory: boolean;
 };
@@ -87,14 +91,13 @@ export function toAssetView(asset: AssetRecord, fields: readonly FieldDefinition
         visibility: field.visibility,
         value: asset.templateValues[field.key] ?? null,
       })),
+    lastVerifiedAt: asset.lastVerifiedAt,
     canSeeHistory: !isPublic,
   };
 
   if (!isPublic) {
     view.location = { home: asset.homeLocation, current: asset.currentLocation };
-    view.custodian = isStaff
-      ? { name: asset.custodianName, contact: asset.custodianContact }
-      : { name: asset.custodianName };
+    view.custodian = { name: asset.custodianName, contact: asset.custodianContact };
   }
   if (isStaff) {
     view.acquisitionDate = asset.acquisitionDate;

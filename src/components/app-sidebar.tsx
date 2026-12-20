@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Boxes, Building2, LayoutTemplate, LogOut, PlusCircle, ScanLine, type LucideIcon } from "lucide-react";
+import { Boxes, Building2, LayoutTemplate, LogOut, PlusCircle, Printer, ScanLine, type LucideIcon } from "lucide-react";
 import { PtlMark } from "@/components/ptl-mark";
 import {
   Sidebar,
@@ -14,7 +14,6 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -30,7 +29,9 @@ const NAV: NavItem[] = [
     icon: Boxes,
     match: (p) => p === "/assets" || (p.startsWith("/assets/") && !p.startsWith("/assets/new")),
   },
+  { href: "/scan", label: "Scan", icon: ScanLine, match: (p) => p.startsWith("/scan") },
   { href: "/assets/new", label: "Register asset", icon: PlusCircle, match: (p) => p.startsWith("/assets/new"), registrarOnly: true },
+  { href: "/labels", label: "Print labels", icon: Printer, match: (p) => p.startsWith("/labels"), registrarOnly: true },
   { href: "/templates", label: "Templates", icon: LayoutTemplate, match: (p) => p.startsWith("/templates") },
   { href: "/lists", label: "Departments & locations", icon: Building2, match: (p) => p.startsWith("/lists"), registrarOnly: true },
 ];
@@ -96,13 +97,6 @@ function NavMenu({ pathname, canRegister }: { pathname: string | null; canRegist
           </SidebarMenuButton>
         </SidebarMenuItem>
       ))}
-      <SidebarMenuItem>
-        <SidebarMenuButton disabled tooltip="Scan (coming soon)" size="lg" className="h-11" aria-disabled>
-          <ScanLine />
-          <span>Scan</span>
-        </SidebarMenuButton>
-        <SidebarMenuBadge className="text-muted-foreground">Soon</SidebarMenuBadge>
-      </SidebarMenuItem>
     </SidebarMenu>
   );
 }

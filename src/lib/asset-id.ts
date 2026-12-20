@@ -38,3 +38,14 @@ export function parseAssetId(input: string): string | null {
 function formatAssetIdSafe(n: number): string | null {
   return Number.isSafeInteger(n) && n >= 1 ? formatAssetId(n) : null;
 }
+
+/**
+ * Reads an Asset ID typed by a person looking an asset up: "AST-000001",
+ * "ast-1", "AST 42", "000001" or just "1". Returns the canonical form, or
+ * null when the input is not a plausible Asset ID.
+ */
+export function normalizeAssetIdInput(input: string): string | null {
+  const match = /^(?:AST[-\s]?)?(\d{1,15})$/.exec(input.trim().toUpperCase());
+  if (!match) return null;
+  return formatAssetIdSafe(Number(match[1]));
+}

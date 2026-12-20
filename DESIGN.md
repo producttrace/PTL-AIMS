@@ -49,6 +49,7 @@ All colours are CSS custom properties on `:root` and `.dark` in `src/app/globals
 | `--brand-red-text` | `#C00000` | `#FF5A52` | Red text or icons when red really is needed |
 | `--brand-yellow` | `#FFD000` | `#FFD000` | Rare highlight: "new" badges, the selected scan target, demo callouts. Always with ink text on it. |
 | `--brand-ink` | `#111114` | `#111114` | Text on yellow, printed labels |
+| `--label-paper` | `#FFFFFF` | `#FFFFFF` | Background of QR labels, on screen and in print, in either theme |
 
 Rules:
 - `brand-red` is a **fill**, never body text. White text on it is 4.97:1, enough for buttons and badges. For red text use `text-brand-red-text`, which swaps per theme.
