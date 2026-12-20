@@ -6,7 +6,8 @@
  *   - built-in templates are created once, and get a new version only when
  *     their shipped definition changes;
  *   - demo assets are registered only when the register is empty, so the first
- *     one is always AST-000001 (an HP laptop on the IT equipment template).
+ *     one is always AST-000001 (an HP laptop on the IT equipment template),
+ *     and each gets a back-dated, hash-chained history so the demo tells a story.
  *
  *   pnpm db:seed           seed
  *   pnpm db:reset          wipe templates, lists, assets and history, then seed
@@ -20,6 +21,8 @@ import postgres from "postgres";
 import * as schema from "../src/db/schema";
 import type { Database } from "../src/db/types";
 import { registerAsset } from "../src/lib/assets/store";
+import type { RecordEventFormInput } from "../src/lib/history/events";
+import { recordEvent, verifyChain } from "../src/lib/history/store";
 import type { CoreFieldsInput } from "../src/lib/assets/core";
 import { ensureListEntries } from "../src/lib/lists/store";
 import { hashPassword } from "../src/lib/password";
@@ -65,25 +68,33 @@ const DEMO_LOCATIONS = [
   "Nakuru field office",
 ];
 
+/** Swaps a location id for its name, per event kind. */
+type NamedLocation<E> = E extends { locationId: string } ? Omit<E, "locationId"> & { location: string } : E;
+
+/** An event in a demo asset's past. Locations are named; the seed maps them to list ids. */
+type DemoEvent = { at: string; by: Role; event: NamedLocation<RecordEventFormInput> };
+
 /** Demo assets name their department and location; the seed maps them to list ids. */
 type DemoAsset = {
   template: string;
+  /** When it was registered (UTC), so its history reads like a real past. */
+  registeredAt: string;
   core: Omit<CoreFieldsInput, "departmentId" | "homeLocationId"> & { department: string; homeLocation: string };
   values: Record<string, unknown>;
+  history?: DemoEvent[];
 };
 
 const DEMO_ASSETS: DemoAsset[] = [
   {
     template: "it-equipment",
+    registeredAt: "2025-03-17T06:15:00Z",
     core: {
       name: "HP EliteBook 840 G10",
       category: "IT equipment",
-      condition: "good",
-      status: "active",
+      condition: "new",
+      status: "in_storage",
       department: "ICT",
       homeLocation: "Head Office, 3rd floor, Room 304",
-      custodianName: "Grace Wanjiru",
-      custodianContact: "+254 712 000 101",
       acquisitionDate: "2025-03-14",
     },
     values: {
@@ -99,9 +110,40 @@ const DEMO_ASSETS: DemoAsset[] = [
       purchase_cost: 189500,
       supplier: "Mantra Computers Ltd",
     },
+    // The demo story: issued, verified, damaged and repaired, seconded upcountry and back, verified again.
+    history: [
+      {
+        at: "2025-03-18T07:30:00Z",
+        by: "staff",
+        event: { type: "assign", custodianName: "Grace Wanjiru", custodianContact: "+254 712 000 101", note: "Issued with charger and docking station." },
+      },
+      { at: "2025-09-24T08:05:00Z", by: "technician", event: { type: "verify", location: "Head Office, 3rd floor, Room 304", condition: "good", note: "Half-year verification." } },
+      {
+        at: "2026-02-09T11:40:00Z",
+        by: "technician",
+        event: { type: "verify", location: "Head Office, 3rd floor, Room 304", condition: "poor", note: "Several keys not responding after a coffee spill." },
+      },
+      {
+        at: "2026-02-12T13:20:00Z",
+        by: "staff",
+        event: {
+          type: "maintain",
+          kind: "repair",
+          summary: "Keyboard and palm rest replaced after liquid damage.",
+          performedBy: "Mantra Computers Ltd",
+          cost: 8500,
+          statusAfter: "active",
+          conditionAfter: "good",
+        },
+      },
+      { at: "2026-06-01T05:45:00Z", by: "staff", event: { type: "move", location: "Kisumu branch office", note: "Grace seconded to Kisumu for the Q3 rollout." } },
+      { at: "2026-09-15T14:10:00Z", by: "technician", event: { type: "move", location: "Head Office, 3rd floor, Room 304", note: "Back at Head Office after the rollout." } },
+      { at: "2026-11-28T07:50:00Z", by: "technician", event: { type: "verify", location: "Head Office, 3rd floor, Room 304", condition: "good" } },
+    ],
   },
   {
     template: "phone-tablet",
+    registeredAt: "2026-09-03T08:00:00Z",
     core: {
       name: "Samsung Galaxy Tab A9+",
       category: "Phones and tablets",
@@ -121,9 +163,11 @@ const DEMO_ASSETS: DemoAsset[] = [
       storage_gb: 128,
       purchase_cost: 38999,
     },
+    history: [{ at: "2026-12-01T06:30:00Z", by: "technician", event: { type: "verify", location: "Mombasa depot, store room", condition: "new" } }],
   },
   {
     template: "vehicle",
+    registeredAt: "2023-07-03T07:00:00Z",
     core: {
       name: "Toyota Hilux double cab",
       category: "Vehicles",
@@ -147,9 +191,25 @@ const DEMO_ASSETS: DemoAsset[] = [
       insurance_expiry: "2027-06-29",
       purchase_cost: 6450000,
     },
+    history: [
+      {
+        at: "2026-10-14T09:00:00Z",
+        by: "technician",
+        event: {
+          type: "maintain",
+          kind: "service",
+          summary: "50,000 km service: oil, filters and brake pads.",
+          performedBy: "Toyota Kenya, Industrial Area",
+          statusAfter: "active",
+          conditionAfter: "good",
+        },
+      },
+      { at: "2026-10-15T06:20:00Z", by: "technician", event: { type: "verify", location: "Head Office car park", condition: "good" } },
+    ],
   },
   {
     template: "furniture",
+    registeredAt: "2022-01-19T08:00:00Z",
     core: {
       name: "Ergonomic office chair",
       category: "Furniture",
@@ -163,16 +223,30 @@ const DEMO_ASSETS: DemoAsset[] = [
   },
   {
     template: "general-equipment",
+    registeredAt: "2024-05-06T08:00:00Z",
     core: {
       name: "Epson EB-X51 projector",
       category: "General equipment",
       condition: "good",
-      status: "in_maintenance",
+      status: "active",
       department: "Training",
       homeLocation: "Head Office, Boardroom B",
       custodianName: "Faith Njeri",
     },
     values: { make: "Epson", model: "EB-X51", serial_number: "X5LK2204118", requires_servicing: true },
+    history: [
+      {
+        at: "2026-12-08T10:15:00Z",
+        by: "technician",
+        event: {
+          type: "maintain",
+          kind: "repair",
+          summary: "Lamp failing; replacement lamp ordered.",
+          statusAfter: "in_maintenance",
+          conditionAfter: "fair",
+        },
+      },
+    ],
   },
 ];
 
@@ -184,7 +258,7 @@ async function main() {
     const users = await seedUsers(db);
     const lists = await seedLists(db);
     const templateIds = await seedTemplates(db);
-    await seedAssets(db, templateIds, lists, users.get("admin")!);
+    await seedAssets(db, templateIds, lists, users);
   } finally {
     await client.end();
   }
@@ -247,22 +321,37 @@ async function seedAssets(
   db: Database,
   templateIds: Map<string, { id: string; version: number }>,
   lists: { departments: Map<string, string>; locations: Map<string, string> },
-  actorId: string,
+  users: Map<Role, string>,
 ) {
   const [{ n }] = await db.select({ n: count() }).from(schema.assets);
   if (n > 0) {
     console.log(`assets   ${n} already registered, demo assets skipped (use pnpm db:reset to start over)`);
     return;
   }
-  for (const { template, core: { department, homeLocation, ...core }, values } of DEMO_ASSETS) {
+  const locationId = (name: string) => {
+    const id = lists.locations.get(name);
+    if (!id) throw new Error(`Demo location "${name}" is not seeded.`);
+    return id;
+  };
+  for (const { template, registeredAt, core: { department, homeLocation, ...core }, values, history = [] } of DEMO_ASSETS) {
     const t = templateIds.get(template)!;
     const departmentId = lists.departments.get(department);
-    const homeLocationId = lists.locations.get(homeLocation);
-    if (!departmentId || !homeLocationId) throw new Error(`Demo asset "${core.name}" uses a department or location that is not seeded.`);
-    const asset = { core: { ...core, departmentId, homeLocationId }, values };
-    const result = await registerAsset(db, { templateId: t.id, templateVersion: t.version, ...asset }, actorId);
+    if (!departmentId) throw new Error(`Demo asset "${core.name}" uses a department that is not seeded.`);
+    const asset = { core: { ...core, departmentId, homeLocationId: locationId(homeLocation) }, values };
+    const result = await registerAsset(db, { templateId: t.id, templateVersion: t.version, ...asset }, users.get("admin")!, {
+      occurredAt: new Date(registeredAt),
+    });
     if (!result.ok) throw new Error(`Demo asset "${asset.core.name}": ${result.error} ${JSON.stringify(result.fieldErrors)}`);
-    console.log(`asset    ${result.assetId} ${asset.core.name}`);
+
+    // Events go through the same code path as the app, so they are chained and checked the same way.
+    for (const { at, by, event } of history) {
+      const input = "location" in event ? { ...event, locationId: locationId(event.location) } : event;
+      const recorded = await recordEvent(db, result.assetId, input, { id: users.get(by)!, role: by }, { occurredAt: new Date(at) });
+      if (!recorded.ok) throw new Error(`Demo event on ${result.assetId}: ${recorded.error} ${JSON.stringify(recorded.fieldErrors)}`);
+    }
+    const chain = await verifyChain(db, result.assetId);
+    if (!chain.ok) throw new Error(`Demo history of ${result.assetId} does not verify: ${chain.reason}`);
+    console.log(`asset    ${result.assetId} ${asset.core.name} (${chain.count} ${chain.count === 1 ? "event" : "events"}, chain intact)`);
   }
 }
 

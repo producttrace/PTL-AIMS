@@ -15,3 +15,8 @@ const numberFormat = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 }
 export function formatNumber(value: number): string {
   return numberFormat.format(value);
 }
+
+/** An amount in Kenya shillings, such as KES 8,500. */
+export function formatKes(value: number): string {
+  return `KES ${formatNumber(value)}`;
+}

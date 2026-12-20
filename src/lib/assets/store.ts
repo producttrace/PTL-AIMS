@@ -1,10 +1,11 @@
-import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import { assetEvents, assets, departments, locations, templates, templateVersions, users, type AssetEvent } from "@/db/schema";
+import { assetEvents, assets, departments, locations, templates, templateVersions } from "@/db/schema";
 import type { Database } from "@/db/types";
 import { formatAssetId, parseAssetId } from "@/lib/asset-id";
 import { computeEventHash, GENESIS_HASH } from "@/lib/history/hash-chain";
+import { getAssetEvents, type HistoryEvent } from "@/lib/history/store";
 import { buildValuesSchema, compactValues, type FieldDefinition, type TemplateValues } from "@/lib/templates/fields";
 import { getListEntry } from "@/lib/lists/store";
 import { coreFieldsSchema, type CoreFields } from "./core";
@@ -42,7 +43,13 @@ export type RegisterEventPayload = {
   values: TemplateValues;
 };
 
-export async function registerAsset(db: Database, input: unknown, actorId: string): Promise<RegisterAssetResult> {
+export async function registerAsset(
+  db: Database,
+  input: unknown,
+  actorId: string,
+  /** Seed only: back-dates the registration so demo history reads like a real past. */
+  options: { occurredAt?: Date } = {},
+): Promise<RegisterAssetResult> {
   const parsed = registerAssetSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Check the highlighted fields.", fieldErrors: flatten(parsed.error, "core") };
   const { templateId, templateVersion, core } = parsed.data;
@@ -86,7 +93,7 @@ export async function registerAsset(db: Database, input: unknown, actorId: strin
     const [{ n }] = await tx.execute<{ n: string }>(sql`select nextval('asset_id_seq') as n`);
     const assetNumber = Number(n);
     const assetId = formatAssetId(assetNumber);
-    const occurredAt = new Date();
+    const occurredAt = options.occurredAt ?? new Date();
 
     await tx.insert(assets).values({
       assetNumber,
@@ -190,7 +197,10 @@ export type AssetDetail = {
   record: AssetRecord;
   template: { id: string; name: string; version: number; currentVersion: number; isBuiltIn: boolean };
   fields: FieldDefinition[];
-  events: (Pick<AssetEvent, "id" | "sequence" | "type" | "occurredAt" | "hash" | "prevHash"> & { actorName: string })[];
+  /** Server only: payloads are unfiltered. */
+  events: HistoryEvent[];
+  /** For the record-event forms' defaults. */
+  currentLocationId: string;
 };
 
 /** One asset with the template version it was registered on and its history. */
@@ -222,20 +232,8 @@ export async function getAssetDetail(db: Database, rawAssetId: string): Promise<
     .limit(1);
   if (!row) return null;
 
-  const events = await db
-    .select({
-      id: assetEvents.id,
-      sequence: assetEvents.sequence,
-      type: assetEvents.type,
-      occurredAt: assetEvents.occurredAt,
-      hash: assetEvents.hash,
-      prevHash: assetEvents.prevHash,
-      actorName: users.name,
-    })
-    .from(assetEvents)
-    .innerJoin(users, eq(users.id, assetEvents.actorId))
-    .where(eq(assetEvents.assetId, assetId))
-    .orderBy(asc(assetEvents.sequence));
+  // The full chain, unfiltered: pages pass it through toEventViews and verifyEventChain, never to the browser.
+  const events = await getAssetEvents(db, assetId);
 
   const { asset, version, template } = row;
   return {
@@ -264,6 +262,7 @@ export async function getAssetDetail(db: Database, rawAssetId: string): Promise<
     },
     fields: version.fields,
     events,
+    currentLocationId: asset.currentLocationId,
   };
 }
 

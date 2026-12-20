@@ -2,8 +2,9 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Building2, CircleCheck, FileClock, LayoutTemplate, MapPin, Printer, QrCode, UserRound } from "lucide-react";
+import { ArrowLeft, Building2, CircleCheck, ClipboardPen, FileClock, LayoutTemplate, MapPin, Printer, QrCode, UserRound } from "lucide-react";
 import { AssetHistory } from "@/components/asset/asset-history";
+import { RecordEventActions } from "@/components/asset/record-event-actions";
 import { Fact } from "@/components/asset/fact";
 import { formatFieldValue } from "@/components/asset/field-value";
 import { AssetStatusBadge } from "@/components/asset-status-badge";
@@ -18,6 +19,10 @@ import { CONDITION_LABELS } from "@/lib/assets/core";
 import { getAssetDetail } from "@/lib/assets/store";
 import { toAssetView } from "@/lib/assets/view";
 import { canRegisterAssets } from "@/lib/assets/permissions";
+import { verifyEventChain } from "@/lib/history/hash-chain";
+import { canSeeCosts, recordableEventTypes } from "@/lib/history/events";
+import { toEventViews } from "@/lib/history/view";
+import { listEntries } from "@/lib/lists/store";
 import { assetScanPath } from "@/lib/scan-url";
 import { formatCalendarDate } from "@/lib/format";
 import { ROLES } from "@/lib/roles";
@@ -51,6 +56,11 @@ async function AssetProfile({ params, searchParams }: PageProps<"/assets/[assetI
   // Only what this viewer may see leaves the server.
   const view = toAssetView(detail.record, detail.fields, user.role);
   const justRegistered = registered === "1";
+  // The chain is re-checked from the stored events on every load; payloads are filtered before they leave the server.
+  const chain = verifyEventChain(detail.events);
+  const events = toEventViews(detail.events, user.role);
+  const recordTypes = recordableEventTypes(user.role);
+  const locations = recordTypes.length ? await listEntries(db(), "location") : [];
 
   return (
     <div className="space-y-6">
@@ -187,6 +197,33 @@ async function AssetProfile({ params, searchParams }: PageProps<"/assets/[assetI
             </CardContent>
           </Card>
 
+          {recordTypes.length ? (
+            <Card className="rounded-xl shadow-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base font-medium">
+                  <ClipboardPen className="size-4 text-muted-foreground" aria-hidden /> Record an event
+                </CardTitle>
+                <CardDescription>Each event is added to the history below and sealed.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <RecordEventActions
+                  assetId={view.assetId}
+                  types={recordTypes}
+                  locations={locations}
+                  defaults={{
+                    condition: view.condition,
+                    status: view.status,
+                    currentLocationId: detail.currentLocationId,
+                    custodianName: view.custodian?.name ?? null,
+                    custodianContact: view.custodian?.contact ?? null,
+                  }}
+                  canEnterCost={canSeeCosts(user.role)}
+                  className="sm:grid sm:grid-cols-2 lg:grid-cols-1"
+                />
+              </CardContent>
+            </Card>
+          ) : null}
+
           {view.canSeeHistory ? (
             <Card className="rounded-xl shadow-sm">
               <CardHeader>
@@ -196,7 +233,7 @@ async function AssetProfile({ params, searchParams }: PageProps<"/assets/[assetI
                 <CardDescription>Append-only. Each entry is sealed with a hash of the one before it.</CardDescription>
               </CardHeader>
               <CardContent>
-                <AssetHistory events={detail.events} />
+                <AssetHistory events={events} chain={chain} />
               </CardContent>
             </Card>
           ) : null}
