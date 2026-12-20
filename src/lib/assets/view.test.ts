@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import type { FieldDefinition } from "@/lib/templates/fields";
+import { toAssetView, type AssetRecord } from "./view";
+
+const fields: FieldDefinition[] = [
+  { key: "make", label: "Make", type: "text", required: true, options: [], helpText: "", visibility: "public" },
+  { key: "serial_number", label: "Serial number", type: "text", required: true, options: [], helpText: "", visibility: "technician" },
+  { key: "purchase_cost", label: "Purchase cost", type: "number", required: false, options: [], helpText: "", visibility: "staff" },
+  { key: "notes", label: "Notes", type: "text", required: false, options: [], helpText: "", visibility: "staff" },
+];
+
+const asset: AssetRecord = {
+  assetId: "AST-000001",
+  name: "HP EliteBook 840 G10",
+  category: "IT equipment",
+  condition: "good",
+  status: "active",
+  department: "ICT",
+  homeLocation: "Head Office, Room 304",
+  currentLocation: "Head Office, Room 304",
+  custodianName: "Grace Wanjiru",
+  custodianContact: "+254 712 000 101",
+  acquisitionDate: "2025-03-14",
+  templateValues: { make: "HP", serial_number: "5CG3281KQZ", purchase_cost: 189500 },
+  createdAt: new Date("2026-12-20T09:00:00Z"),
+};
+
+const keys = (view: ReturnType<typeof toAssetView>) => view.fields.map((f) => f.key);
+/** Everything that would be sent to the browser, as text. */
+const serialised = (view: ReturnType<typeof toAssetView>) => JSON.stringify(view);
+
+describe("toAssetView", () => {
+  it("public: identity and public fields only, no location, custodian, money or history", () => {
+    const view = toAssetView(asset, fields, "public");
+    expect(view).toMatchObject({ assetId: "AST-000001", name: asset.name, category: "IT equipment", status: "active", department: "ICT" });
+    expect(keys(view)).toEqual(["make"]);
+    expect(view.location).toBeUndefined();
+    expect(view.custodian).toBeUndefined();
+    expect(view.acquisitionDate).toBeUndefined();
+    expect(view.canSeeHistory).toBe(false);
+    const text = serialised(view);
+    for (const secret of ["Room 304", "Grace", "+254", "5CG3281KQZ", "189500"]) expect(text).not.toContain(secret);
+  });
+
+  it("technician: adds location, custodian name and technician fields, but no contact or money", () => {
+    const view = toAssetView(asset, fields, "technician");
+    expect(keys(view)).toEqual(["make", "serial_number"]);
+    expect(view.location).toEqual({ home: asset.homeLocation, current: asset.currentLocation });
+    expect(view.custodian).toEqual({ name: "Grace Wanjiru" });
+    expect(view.canSeeHistory).toBe(true);
+    const text = serialised(view);
+    expect(text).not.toContain("+254");
+    expect(text).not.toContain("189500");
+  });
+
+  it.each(["staff", "admin"] as const)("%s: sees everything", (role) => {
+    const view = toAssetView(asset, fields, role);
+    expect(keys(view)).toEqual(["make", "serial_number", "purchase_cost", "notes"]);
+    expect(view.custodian).toEqual({ name: "Grace Wanjiru", contact: "+254 712 000 101" });
+    expect(view.acquisitionDate).toBe("2025-03-14");
+    expect(view.fields.find((f) => f.key === "notes")?.value).toBeNull();
+  });
+
+  it("follows the template's field order", () => {
+    const reordered = [fields[2], fields[0], fields[1]];
+    expect(keys(toAssetView(asset, reordered, "admin"))).toEqual(["purchase_cost", "make", "serial_number"]);
+  });
+});

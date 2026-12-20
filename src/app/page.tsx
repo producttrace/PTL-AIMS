@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { LogIn, LogOut, QrCode, ShieldCheck } from "lucide-react";
+import { Boxes, LogIn, LogOut, QrCode, ShieldCheck } from "lucide-react";
 import { signOut } from "@/auth";
 import { PtlMark } from "@/components/ptl-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -41,8 +41,8 @@ export default function HomePage() {
                 <QrCode className="text-muted-foreground" /> Coming next
               </CardTitle>
               <CardDescription>
-                Templates, registration, QR labels, scan profiles and the verified history are
-                built on this foundation.
+                QR labels, phone scan profiles and the verified, hash-chained history build on the
+                asset register.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -86,10 +86,17 @@ async function SessionCard() {
           {user.name} ({user.email})
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex items-center justify-between gap-4">
-        <Badge variant="neutral" className="capitalize">
-          {user.role}
-        </Badge>
+      <CardContent className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Button asChild size="lg" className="h-11">
+            <Link href="/assets">
+              <Boxes /> Open the asset register
+            </Link>
+          </Button>
+          <Badge variant="neutral" className="capitalize">
+            {user.role}
+          </Badge>
+        </div>
         <form
           action={async () => {
             "use server";
