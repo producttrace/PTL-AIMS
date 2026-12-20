@@ -18,7 +18,7 @@ The visual rules for every screen in PTL-AIMS. Inspired by the PTL-ERP design re
 - Tables: `@tanstack/react-table` behind one `src/components/ui/data-table.tsx`.
 - Toasts: `sonner`.
 - Font: Geist Sans and Geist Mono via `next/font` (no external font requests). Asset IDs and hashes are set in Geist Mono.
-- Charts and maps are out of MVP scope; don't add a library for them yet.
+- Maps: Leaflet, with pins and accuracy rings styled from tokens in `globals.css` (`.ptl-map-pin`: brand red for the asset's own pin, ink for a location's pin, muted for its home). Map boxes are `rounded-lg border`, `isolate` so Leaflet's z-indexes stay inside them, with scroll-wheel zoom off. Charts are still out of MVP scope.
 - Versions: `package.json` is the source of truth. Use the versions the current shadcn CLI installs; don't copy pins from other PTL projects.
 
 ## Colour tokens

@@ -5,6 +5,7 @@ import {
   boolean,
   check,
   date,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -13,6 +14,7 @@ import {
   pgSequence,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   unique,
@@ -65,10 +67,17 @@ export const locations = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
+    /** Where the site is on the map (WGS 84). Optional; set by the asset office. */
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
     createdById: uuid("created_by_id").references(() => users.id),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("locations_name_lower_key").on(sql`lower(${t.name})`)],
+  (t) => [
+    uniqueIndex("locations_name_lower_key").on(sql`lower(${t.name})`),
+    check("locations_coordinates_pair", sql`(${t.latitude} is null) = (${t.longitude} is null)`),
+    check("locations_coordinates_range", sql`${t.latitude} between -90 and 90 and ${t.longitude} between -180 and 180`),
+  ],
 );
 
 /* ---------- Templates ---------- */
@@ -143,6 +152,17 @@ export const assets = pgTable(
     custodianContact: text("custodian_contact"),
     acquisitionDate: date("acquisition_date", { mode: "string" }),
 
+    /**
+     * Last known position (WGS 84), from the latest register, verify or move
+     * event that pinned one. Every change is an event, so the history holds
+     * where it has been. Null when nobody has pinned it since it last moved.
+     */
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    positionAccuracyM: real("position_accuracy_m"),
+    positionSource: text("position_source"),
+    positionRecordedAt: timestamp("position_recorded_at", { withTimezone: true }),
+
     /** Values for the template's fields, keyed by field key. Validated against the version's definition. */
     templateValues: jsonb("template_values").$type<TemplateValues>().notNull().default({}),
 
@@ -159,6 +179,8 @@ export const assets = pgTable(
       foreignColumns: [templateVersions.templateId, templateVersions.version],
     }),
     check("asset_id_format", sql`${t.assetId} ~ '^AST-[0-9]{6,}$'`),
+    check("assets_position_pair", sql`(${t.latitude} is null) = (${t.longitude} is null)`),
+    check("assets_position_range", sql`${t.latitude} between -90 and 90 and ${t.longitude} between -180 and 180`),
     index("assets_template_idx").on(t.templateId),
   ],
 );

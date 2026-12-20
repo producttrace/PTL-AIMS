@@ -24,7 +24,7 @@ import { registerAsset } from "../src/lib/assets/store";
 import type { RecordEventFormInput } from "../src/lib/history/events";
 import { recordEvent, verifyChain } from "../src/lib/history/store";
 import type { CoreFieldsInput } from "../src/lib/assets/core";
-import { ensureListEntries } from "../src/lib/lists/store";
+import { ensureListEntries, setLocationPinsByName } from "../src/lib/lists/store";
 import { hashPassword } from "../src/lib/password";
 import type { Role } from "../src/lib/roles";
 import { BUILT_IN_TEMPLATES } from "../src/lib/templates/built-in";
@@ -67,6 +67,19 @@ const DEMO_LOCATIONS = [
   "Kisumu branch office",
   "Nakuru field office",
 ];
+
+/** Map pins for the demo sites (WGS 84). Rooms in one building share the building's pin. */
+const HEAD_OFFICE = { lat: -1.29853, lng: 36.8149 };
+const DEMO_LOCATION_PINS: Record<string, { lat: number; lng: number }> = {
+  "Head Office, 3rd floor, Room 304": HEAD_OFFICE,
+  "Head Office, ground floor store": HEAD_OFFICE,
+  "Head Office, Boardroom B": HEAD_OFFICE,
+  "Head Office, reception": HEAD_OFFICE,
+  "Head Office car park": { lat: -1.29889, lng: 36.81523 },
+  "Mombasa depot, store room": { lat: -4.0486, lng: 39.6589 },
+  "Kisumu branch office": { lat: -0.1021, lng: 34.7617 },
+  "Nakuru field office": { lat: -0.2849, lng: 36.0711 },
+};
 
 /** Swaps a location id for its name, per event kind. */
 type NamedLocation<E> = E extends { locationId: string } ? Omit<E, "locationId"> & { location: string } : E;
@@ -117,7 +130,17 @@ const DEMO_ASSETS: DemoAsset[] = [
         by: "staff",
         event: { type: "assign", custodianName: "Grace Wanjiru", custodianContact: "+254 712 000 101", note: "Issued with charger and docking station." },
       },
-      { at: "2025-09-24T08:05:00Z", by: "technician", event: { type: "verify", location: "Head Office, 3rd floor, Room 304", condition: "good", note: "Half-year verification." } },
+      {
+        at: "2025-09-24T08:05:00Z",
+        by: "technician",
+        event: {
+          type: "verify",
+          location: "Head Office, 3rd floor, Room 304",
+          condition: "good",
+          position: { lat: -1.298561, lng: 36.814874, accuracyM: 14, source: "device" },
+          note: "Half-year verification.",
+        },
+      },
       {
         at: "2026-02-09T11:40:00Z",
         by: "technician",
@@ -136,9 +159,27 @@ const DEMO_ASSETS: DemoAsset[] = [
           conditionAfter: "good",
         },
       },
-      { at: "2026-06-01T05:45:00Z", by: "staff", event: { type: "move", location: "Kisumu branch office", note: "Grace seconded to Kisumu for the Q3 rollout." } },
+      {
+        at: "2026-06-01T05:45:00Z",
+        by: "staff",
+        event: {
+          type: "move",
+          location: "Kisumu branch office",
+          position: { lat: -0.102238, lng: 34.761534, accuracyM: 11, source: "device" },
+          note: "Grace seconded to Kisumu for the Q3 rollout.",
+        },
+      },
       { at: "2026-09-15T14:10:00Z", by: "technician", event: { type: "move", location: "Head Office, 3rd floor, Room 304", note: "Back at Head Office after the rollout." } },
-      { at: "2026-11-28T07:50:00Z", by: "technician", event: { type: "verify", location: "Head Office, 3rd floor, Room 304", condition: "good" } },
+      {
+        at: "2026-11-28T07:50:00Z",
+        by: "technician",
+        event: {
+          type: "verify",
+          location: "Head Office, 3rd floor, Room 304",
+          condition: "good",
+          position: { lat: -1.298547, lng: 36.814921, accuracyM: 9, source: "device" },
+        },
+      },
     ],
   },
   {
@@ -163,7 +204,18 @@ const DEMO_ASSETS: DemoAsset[] = [
       storage_gb: 128,
       purchase_cost: 38999,
     },
-    history: [{ at: "2026-12-01T06:30:00Z", by: "technician", event: { type: "verify", location: "Mombasa depot, store room", condition: "new" } }],
+    history: [
+      {
+        at: "2026-12-01T06:30:00Z",
+        by: "technician",
+        event: {
+          type: "verify",
+          location: "Mombasa depot, store room",
+          condition: "new",
+          position: { lat: -4.048712, lng: 39.658771, accuracyM: 7, source: "device" },
+        },
+      },
+    ],
   },
   {
     template: "vehicle",
@@ -204,7 +256,17 @@ const DEMO_ASSETS: DemoAsset[] = [
           conditionAfter: "good",
         },
       },
-      { at: "2026-10-15T06:20:00Z", by: "technician", event: { type: "verify", location: "Head Office car park", condition: "good" } },
+      {
+        at: "2026-10-15T06:20:00Z",
+        by: "technician",
+        event: {
+          type: "verify",
+          location: "Head Office car park",
+          condition: "good",
+          // Bay 14: placed on the map by hand, then checked against the GPS.
+          position: { lat: -1.298962, lng: 36.815318, source: "map" },
+        },
+      },
     ],
   },
   {
@@ -296,7 +358,8 @@ async function seedUsers(db: Database) {
 async function seedLists(db: Database) {
   const departments = await ensureListEntries(db, "department", DEMO_DEPARTMENTS);
   const locations = await ensureListEntries(db, "location", DEMO_LOCATIONS);
-  console.log(`lists    ${departments.size} departments, ${locations.size} locations`);
+  await setLocationPinsByName(db, DEMO_LOCATION_PINS);
+  console.log(`lists    ${departments.size} departments, ${locations.size} locations (${Object.keys(DEMO_LOCATION_PINS).length} pinned)`);
   return { departments, locations };
 }
 

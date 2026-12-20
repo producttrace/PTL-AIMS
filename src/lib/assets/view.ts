@@ -1,3 +1,4 @@
+import type { Coordinates, Position, PositionSource } from "@/lib/geo/position";
 import type { Viewer } from "@/lib/roles";
 import type { FieldDefinition, FieldType, FieldVisibility, TemplateValue, TemplateValues } from "@/lib/templates/fields";
 import type { AssetCondition, AssetStatus } from "./core";
@@ -25,6 +26,23 @@ export type AssetRecord = {
   createdAt: Date;
   /** When the asset was last physically verified, from its history. */
   lastVerifiedAt: Date | null;
+  /** Last pinned position of the asset itself, if any. */
+  position: (Position & { recordedAt: Date | null }) | null;
+  /** Map pins of the current and home locations on the managed list, if set. */
+  currentSite: Coordinates | null;
+  homeSite: Coordinates | null;
+};
+
+/** Where to show the asset on a map. Technician and up only, like the location names. */
+export type AssetMapView = {
+  point: Coordinates;
+  /** "asset": the asset's own pin; "site": its current location's pin, because the asset has none. */
+  kind: "asset" | "site";
+  accuracyM?: number;
+  source?: PositionSource;
+  recordedAt?: Date | null;
+  /** The home location's pin, when it is somewhere else, for context. */
+  home?: Coordinates;
 };
 
 export type AssetFieldView = {
@@ -44,7 +62,7 @@ export type AssetView = {
   status: AssetStatus;
   department: string;
   /** Technician and up. */
-  location?: { home: string; current: string };
+  location?: { home: string; current: string; map?: AssetMapView };
   /** Technician and up, including contact details (so technicians can reach the custodian). */
   custodian?: { name: string | null; contact?: string | null };
   /** Staff and admin only. */
@@ -97,6 +115,8 @@ export function toAssetView(asset: AssetRecord, fields: readonly FieldDefinition
 
   if (!isPublic) {
     view.location = { home: asset.homeLocation, current: asset.currentLocation };
+    const map = toMapView(asset);
+    if (map) view.location.map = map;
     view.custodian = { name: asset.custodianName, contact: asset.custodianContact };
   }
   if (isStaff) {
@@ -104,4 +124,23 @@ export function toAssetView(asset: AssetRecord, fields: readonly FieldDefinition
     view.registeredAt = asset.createdAt;
   }
   return view;
+}
+
+/** The asset's own pin if it has one, otherwise its current site's pin, otherwise nothing. */
+export function toMapView(asset: Pick<AssetRecord, "position" | "currentSite" | "homeSite">): AssetMapView | null {
+  const base: AssetMapView | null = asset.position
+    ? {
+        point: { lat: asset.position.lat, lng: asset.position.lng },
+        kind: "asset",
+        ...(asset.position.accuracyM !== undefined ? { accuracyM: asset.position.accuracyM } : {}),
+        source: asset.position.source,
+        recordedAt: asset.position.recordedAt,
+      }
+    : asset.currentSite
+      ? { point: asset.currentSite, kind: "site" }
+      : null;
+  if (!base) return null;
+  const home = asset.homeSite;
+  if (home && (Math.abs(home.lat - base.point.lat) > 1e-4 || Math.abs(home.lng - base.point.lng) > 1e-4)) base.home = home;
+  return base;
 }

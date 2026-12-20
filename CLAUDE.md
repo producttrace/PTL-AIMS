@@ -26,8 +26,9 @@ In scope, in this order:
 4. **Scan to profile**: scanning with a phone camera (or the in-app scanner) opens `/a/[assetId]`, with role-based views (see Privacy).
 5. **Record events**: assign, move, verify, maintain.
 6. **History**: a hash-chained, append-only timeline on the profile, with a visible "chain verified" check.
+7. **Geo-referencing**: locations and assets carry map coordinates so technicians know exactly where an asset is (see Location and maps below).
 
-Out of scope for the MVP (do not build unless asked): approval workflows, disposal, GPS/geolocation verification, external integrations (ERP, HR, finance), reporting and dashboards beyond a simple asset list, bulk import, multi-tenancy, offline writes.
+Out of scope for the MVP (do not build unless asked): approval workflows, disposal, geofence verification (checking a GPS fix against the expected location and flagging mismatches; capturing and showing positions is in scope), external integrations (ERP, HR, finance), reporting and dashboards beyond a simple asset list, bulk import, multi-tenancy, offline writes.
 
 ## Stack
 
@@ -44,6 +45,7 @@ All JavaScript/TypeScript, one Next.js app for frontend and backend, deployed on
 | UI | Tailwind CSS v4 + shadcn/ui, lucide-react icons. Follow `DESIGN.md` for all UI. |
 | PWA | Serwist (`@serwist/next`), installable, caches the app shell only |
 | QR | `qrcode` to generate, `html5-qrcode` for the in-app scanner |
+| Maps | `leaflet` (loaded in the browser only), raster tiles from `NEXT_PUBLIC_MAP_TILE_URL` (OSM's public tiles by default: fine for a demo, use a tile provider in production) |
 | Hashing | Node `crypto` (SHA-256) |
 | Package manager | pnpm |
 | Hosting | Railway: one web service + one Postgres. Migrations run as the pre-deploy command. |
@@ -92,7 +94,7 @@ The `/a/[assetId]` page shows different data depending on who is looking. Filter
 | Asset ID, name, category, make/model, condition, status | yes | yes | yes |
 | Owning organisation / department name | yes | yes | yes |
 | "Report found / contact asset office" action | yes | yes | yes |
-| Location (home and current) | **no** | yes | yes |
+| Location (home and current), including map coordinates, the map and directions | **no** | yes | yes |
 | Custodian name | **no** | yes | yes |
 | Custodian contact details | no | yes | yes |
 | Serial number | no | yes | yes |
@@ -112,6 +114,14 @@ The `/a/[assetId]` page shows different data depending on who is looking. Filter
 - `hash = SHA-256(prevHash + canonical JSON of the event fields)`. The first event per asset uses a fixed genesis value as `prevHash`. Canonical JSON means sorted keys and no whitespace, so the hash is reproducible.
 - The chain is per asset. Appending must lock the asset's latest event (e.g. `SELECT ... FOR UPDATE`) so two writes can't fork the chain.
 - Provide `verifyChain(assetId)` and show its result on the profile. Test that editing any past event breaks verification.
+
+## Location and maps
+
+- Locations on the managed list can have a map pin (latitude/longitude, WGS 84), set by admin and staff at /lists. A list pin is reference data and can be corrected.
+- An asset's own position comes only from events: `register`, `verify` and `move` may carry a `position` (`lat`, `lng`, optional `accuracyM`, `source`: `device` GPS or `map` pin placed by hand). It is in the event payload, so the hash chain covers it, and the asset row keeps the latest one for display.
+- A move, or a verify at a different location, without a new pin clears the old pin, so nobody is sent to a stale spot. The map then shows the current location's list pin instead.
+- Coordinates are rounded to 6 decimal places (about 11 cm) before hashing. The device's location is only read when the user taps "Use my location"; explain the browser prompt next to the button. Geolocation needs https (or localhost).
+- Maps, coordinates and the "Get directions" link follow the Location row of the privacy table: never on public scans, filtered in `toAssetView`.
 
 ## PWA
 

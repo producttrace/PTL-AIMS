@@ -184,3 +184,41 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Maps (Leaflet). Pins and accuracy rings take their colours from tokens. */
+.ptl-map-pin {
+  background: none;
+  border: 0;
+}
+.ptl-map-pin svg {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
+}
+.ptl-map-pin path {
+  fill: var(--brand-red);
+  stroke: var(--label-paper);
+  stroke-width: 1.5;
+}
+.ptl-map-pin circle {
+  fill: var(--label-paper);
+}
+.ptl-map-pin--site path {
+  fill: var(--brand-ink);
+}
+.ptl-map-pin--home path {
+  fill: var(--muted-foreground);
+}
+.ptl-map-accuracy {
+  stroke: var(--brand-red);
+  fill: var(--brand-red);
+  fill-opacity: 0.12;
+  stroke-opacity: 0.6;
+}
+.leaflet-container {
+  font-family: inherit;
+}
+.leaflet-container a.leaflet-control-attribution-link,
+.leaflet-control-attribution a {
+  color: var(--brand-ink);
+}

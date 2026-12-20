@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ASSET_CONDITIONS, CONDITION_LABELS, STATUS_LABELS, type AssetCondition, type AssetStatus } from "@/lib/assets/core";
+import { positionSchema, type Position } from "@/lib/geo/position";
 import { hasRole, type Role, type Viewer } from "@/lib/roles";
 import type { EventType } from "./event-types";
 
@@ -86,12 +87,15 @@ export const verifyInputSchema = z.object({
   /** Where the asset was actually found. */
   locationId: z.uuid({ error: "Choose where the asset is" }),
   condition: z.enum(ASSET_CONDITIONS, { error: "Choose the condition you saw" }),
+  /** Where exactly, from the device's GPS or a pin placed by hand. Optional. */
+  position: positionSchema.optional(),
   note,
 });
 
 export const moveInputSchema = z.object({
   type: z.literal("move"),
   locationId: z.uuid({ error: "Choose where it is going" }),
+  position: positionSchema.optional(),
   note,
 });
 
@@ -154,8 +158,8 @@ export type EventChanges = {
   custodianContact?: Change<string | null>;
 };
 
-export type VerifyPayload = { location: string; condition: AssetCondition; note?: string; changes: EventChanges };
-export type MovePayload = { location: string; note?: string; changes: EventChanges };
+export type VerifyPayload = { location: string; condition: AssetCondition; position?: Position; note?: string; changes: EventChanges };
+export type MovePayload = { location: string; position?: Position; note?: string; changes: EventChanges };
 export type AssignPayload = { custodianName: string | null; custodianContact: string | null; note?: string; changes: EventChanges };
 export type MaintainPayload = {
   kind: MaintenanceKind;
@@ -173,6 +177,8 @@ export type AssetStateUpdate = {
   currentLocationId?: string;
   custodianName?: string | null;
   custodianContact?: string | null;
+  /** A new pinned position, or null to clear a pin that no longer applies (the asset moved without one). */
+  position?: Position | null;
 };
 
 export type EventPlan =
@@ -218,7 +224,12 @@ export function planEvent(
       if (!context.location) return missingLocation();
       setLocation(context.location);
       setCondition(input.condition);
-      return { ok: true, payload: { location: context.location.name, condition: input.condition, note: input.note, changes }, update };
+      setPosition(update, input.position, update.currentLocationId !== undefined);
+      return {
+        ok: true,
+        payload: { location: context.location.name, condition: input.condition, position: input.position, note: input.note, changes },
+        update,
+      };
     }
     case "move": {
       if (!context.location) return missingLocation();
@@ -226,7 +237,8 @@ export function planEvent(
         return { ok: false, error: "Check the highlighted fields.", fieldErrors: { locationId: `It is already at ${state.currentLocation.name}.` } };
       }
       setLocation(context.location);
-      return { ok: true, payload: { location: context.location.name, note: input.note, changes }, update };
+      setPosition(update, input.position, true);
+      return { ok: true, payload: { location: context.location.name, position: input.position, note: input.note, changes }, update };
     }
     case "assign": {
       const name = input.custodianName ?? null;
@@ -263,6 +275,16 @@ export function planEvent(
       };
     }
   }
+}
+
+/**
+ * A new pin replaces the old one. Without one, the old pin stays if the asset
+ * is still where it was, and is cleared if it moved: a stale pin would send a
+ * technician to the wrong place. The map then falls back to the site's pin.
+ */
+function setPosition(update: AssetStateUpdate, position: Position | undefined, moved: boolean) {
+  if (position) update.position = position;
+  else if (moved) update.position = null;
 }
 
 function missingLocation(): EventPlan {

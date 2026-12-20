@@ -19,6 +19,7 @@ import {
 import { AssetHistory } from "@/components/asset/asset-history";
 import { RecordEventActions } from "@/components/asset/record-event-actions";
 import { Fact } from "@/components/asset/fact";
+import { AssetMap } from "@/components/map/asset-map";
 import { formatFieldValue } from "@/components/asset/field-value";
 import { AssetStatusBadge } from "@/components/asset-status-badge";
 import { LocalTime } from "@/components/local-time";
@@ -140,6 +141,7 @@ async function ScanProfile({ params }: Pick<PageProps<"/a/[assetId]">, "params">
               currentLocationId: detail.currentLocationId,
               custodianName: view.custodian?.name ?? null,
               custodianContact: view.custodian?.contact ?? null,
+              mapPoint: view.location?.map?.point ?? null,
             }}
             canEnterCost={canSeeCosts(viewer)}
             side="bottom"
@@ -218,6 +220,7 @@ function WhereAndWho({ view }: { view: AssetView }) {
             </div>
           ) : null}
         </dl>
+        {view.location?.map ? <AssetMap map={view.location.map} locationName={view.location.current} className="mt-5" /> : null}
       </CardContent>
     </Card>
   );
