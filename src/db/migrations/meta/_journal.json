@@ -8,6 +8,27 @@
       "when": 1797762756810,
       "tag": "0000_init_users",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797766238521,
+      "tag": "0001_templates_assets_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797766244883,
+      "tag": "0002_append_only_guards",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797769287699,
+      "tag": "0003_managed_lists",
+      "breakpoints": true
     }
   ]
 }

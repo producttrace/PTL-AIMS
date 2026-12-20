@@ -14,7 +14,7 @@ export async function signInAction(_prev: SignInState, formData: FormData): Prom
   if (!parsed.success) return { error: "Enter a valid email and password.", email };
 
   try {
-    await signIn("credentials", { ...parsed.data, redirectTo: "/" });
+    await signIn("credentials", { ...parsed.data, redirectTo: "/assets" });
     return {};
   } catch (error) {
     // signIn redirects on success by throwing; only auth failures are handled here.
