@@ -23,6 +23,7 @@ const asset: AssetRecord = {
   acquisitionDate: "2025-03-14",
   templateValues: { make: "HP", serial_number: "5CG3281KQZ", purchase_cost: 189500 },
   createdAt: new Date("2026-12-20T09:00:00Z"),
+  lastVerifiedAt: new Date("2026-12-20T10:00:00Z"),
 };
 
 const keys = (view: ReturnType<typeof toAssetView>) => view.fields.map((f) => f.key);
@@ -38,19 +39,20 @@ describe("toAssetView", () => {
     expect(view.custodian).toBeUndefined();
     expect(view.acquisitionDate).toBeUndefined();
     expect(view.canSeeHistory).toBe(false);
+    expect(view.registeredAt).toBeUndefined();
+    expect(view.lastVerifiedAt).toEqual(asset.lastVerifiedAt);
     const text = serialised(view);
     for (const secret of ["Room 304", "Grace", "+254", "5CG3281KQZ", "189500"]) expect(text).not.toContain(secret);
   });
 
-  it("technician: adds location, custodian name and technician fields, but no contact or money", () => {
+  it("technician: adds location, custodian name and contact, and technician fields, but no money", () => {
     const view = toAssetView(asset, fields, "technician");
     expect(keys(view)).toEqual(["make", "serial_number"]);
     expect(view.location).toEqual({ home: asset.homeLocation, current: asset.currentLocation });
-    expect(view.custodian).toEqual({ name: "Grace Wanjiru" });
+    expect(view.custodian).toEqual({ name: "Grace Wanjiru", contact: "+254 712 000 101" });
     expect(view.canSeeHistory).toBe(true);
-    const text = serialised(view);
-    expect(text).not.toContain("+254");
-    expect(text).not.toContain("189500");
+    expect(view.acquisitionDate).toBeUndefined();
+    expect(serialised(view)).not.toContain("189500");
   });
 
   it.each(["staff", "admin"] as const)("%s: sees everything", (role) => {

@@ -253,6 +253,7 @@ export async function getAssetDetail(db: Database, rawAssetId: string): Promise<
       acquisitionDate: asset.acquisitionDate,
       templateValues: asset.templateValues,
       createdAt: asset.createdAt,
+      lastVerifiedAt: lastVerifiedAt(events),
     },
     template: {
       id: template.id,
@@ -264,4 +265,19 @@ export async function getAssetDetail(db: Database, rawAssetId: string): Promise<
     fields: version.fields,
     events,
   };
+}
+
+/** The time of the latest "verify" event, or null if the asset was never verified. */
+export function lastVerifiedAt(events: readonly { type: string; occurredAt: Date }[]): Date | null {
+  let latest: Date | null = null;
+  for (const event of events) {
+    if (event.type === "verify" && (!latest || event.occurredAt > latest)) latest = event.occurredAt;
+  }
+  return latest;
+}
+
+/** True when an asset with this canonical Asset ID exists. */
+export async function assetExists(db: Database, assetId: string): Promise<boolean> {
+  const [row] = await db.select({ assetId: assets.assetId }).from(assets).where(eq(assets.assetId, assetId)).limit(1);
+  return row !== undefined;
 }

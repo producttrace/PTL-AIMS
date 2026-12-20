@@ -191,7 +191,7 @@ export function RegisterAssetForm({ templateId, templateVersion, templateName, t
             {text("core.custodianName", "Custodian", { placeholder: "Person responsible", help: "Leave blank if it's not assigned to anyone yet.", autoComplete: "off" })}
             {text("core.custodianContact", "Custodian contact", {
               placeholder: "Phone or email",
-              aside: <VisibilityBadge visibility="staff" short />,
+              aside: <VisibilityBadge visibility="technician" short />,
             })}
             {text("core.acquisitionDate", "Acquisition date", { type: "date", help: "When the organisation got it." })}
           </CardContent>

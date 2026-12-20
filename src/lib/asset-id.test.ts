@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAssetId, isAssetId, parseAssetId } from "./asset-id";
+import { formatAssetId, isAssetId, normalizeAssetIdInput, parseAssetId } from "./asset-id";
 
 describe("formatAssetId", () => {
   it("zero-pads to six digits", () => {
@@ -39,5 +39,20 @@ describe("isAssetId / parseAssetId", () => {
   it("normalises user input", () => {
     expect(parseAssetId("  ast-000123 ")).toBe("AST-000123");
     expect(parseAssetId("laptop")).toBeNull();
+  });
+});
+
+describe("normalizeAssetIdInput", () => {
+  it("accepts the forms a technician might type", () => {
+    for (const input of ["AST-000001", "ast-000001", " AST-1 ", "AST 1", "ast1", "000001", "1"]) {
+      expect(normalizeAssetIdInput(input)).toBe("AST-000001");
+    }
+    expect(normalizeAssetIdInput("1000000")).toBe("AST-1000000");
+  });
+
+  it("rejects anything else", () => {
+    for (const input of ["", "AST-", "0", "AST-000000", "-1", "1.5", "AST-12a", "SELECT 1", "https://x/a/AST-000001"]) {
+      expect(normalizeAssetIdInput(input)).toBeNull();
+    }
   });
 });

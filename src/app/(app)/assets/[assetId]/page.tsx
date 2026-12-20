@@ -2,20 +2,24 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Building2, CircleCheck, FileClock, LayoutTemplate, MapPin, UserRound } from "lucide-react";
+import { ArrowLeft, Building2, CircleCheck, FileClock, LayoutTemplate, MapPin, Printer, QrCode, UserRound } from "lucide-react";
+import { AssetHistory } from "@/components/asset/asset-history";
+import { Fact } from "@/components/asset/fact";
+import { formatFieldValue } from "@/components/asset/field-value";
 import { AssetStatusBadge } from "@/components/asset-status-badge";
 import { CopyButton } from "@/components/copy-button";
-import { LocalTime } from "@/components/local-time";
 import { VisibilityBadge } from "@/components/visibility-badge";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { db } from "@/db";
 import { CONDITION_LABELS } from "@/lib/assets/core";
 import { getAssetDetail } from "@/lib/assets/store";
-import { toAssetView, type AssetFieldView } from "@/lib/assets/view";
-import { formatCalendarDate, formatNumber } from "@/lib/format";
-import { shortHash } from "@/lib/history/hash-chain";
+import { toAssetView } from "@/lib/assets/view";
+import { canRegisterAssets } from "@/lib/assets/permissions";
+import { assetScanPath } from "@/lib/scan-url";
+import { formatCalendarDate } from "@/lib/format";
 import { ROLES } from "@/lib/roles";
 import { requireRole } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -55,7 +59,12 @@ async function AssetProfile({ params, searchParams }: PageProps<"/assets/[assetI
           <CircleCheck className="mt-0.5 size-4 shrink-0 text-state-good" aria-hidden />
           <p>
             <span className="font-medium">Asset registered.</span> {view.assetId} is now its permanent Asset ID. It will never
-            change or be reused.
+            change or be reused.{" "}
+            {canRegisterAssets(user.role) ? (
+              <Link href={`/print/labels?id=${view.assetId}`} className="font-medium underline underline-offset-4">
+                Print its label
+              </Link>
+            ) : null}
           </p>
         </div>
       ) : null}
@@ -73,6 +82,20 @@ async function AssetProfile({ params, searchParams }: PageProps<"/assets/[assetI
         <p className="text-sm text-muted-foreground">
           {view.category} · {CONDITION_LABELS[view.condition]} condition · {view.department}
         </p>
+        <div className="flex flex-wrap gap-2 pt-1">
+          {canRegisterAssets(user.role) ? (
+            <Button asChild variant="outline" size="lg" className="h-11">
+              <Link href={`/print/labels?id=${view.assetId}`}>
+                <Printer /> Print label
+              </Link>
+            </Button>
+          ) : null}
+          <Button asChild variant="outline" size="lg" className="h-11">
+            <Link href={assetScanPath(view.assetId)}>
+              <QrCode /> Open scan view
+            </Link>
+          </Button>
+        </div>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -130,7 +153,7 @@ async function AssetProfile({ params, searchParams }: PageProps<"/assets/[assetI
                   {view.fields.map((field) => (
                     <div key={field.key} className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] sm:items-center sm:gap-4">
                       <dt className="text-sm text-muted-foreground">{field.label}</dt>
-                      <dd className={cn("text-sm", field.value === null && "text-muted-foreground")}>{formatValue(field)}</dd>
+                      <dd className={cn("text-sm", field.value === null && "text-muted-foreground")}>{formatFieldValue(field)}</dd>
                       <dd className="sm:justify-self-end">
                         <VisibilityBadge visibility={field.visibility} short />
                       </dd>
@@ -173,20 +196,7 @@ async function AssetProfile({ params, searchParams }: PageProps<"/assets/[assetI
                 <CardDescription>Append-only. Each entry is sealed with a hash of the one before it.</CardDescription>
               </CardHeader>
               <CardContent>
-                <ol className="relative space-y-5 border-l border-border pl-5">
-                  {detail.events.map((event) => (
-                    <li key={event.id} className="relative">
-                      <span className="absolute top-1 -left-[1.6rem] flex size-3 items-center justify-center rounded-full bg-brand-red ring-4 ring-card" aria-hidden />
-                      <p className="text-sm font-medium capitalize">{event.type === "register" ? "Registered" : event.type}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {event.actorName} · <LocalTime value={event.occurredAt.toISOString()} />
-                      </p>
-                      <p className="mt-1 font-mono text-xs text-muted-foreground" title={event.hash}>
-                        {shortHash(event.hash)}
-                      </p>
-                    </li>
-                  ))}
-                </ol>
+                <AssetHistory events={detail.events} />
               </CardContent>
             </Card>
           ) : null}
@@ -194,33 +204,6 @@ async function AssetProfile({ params, searchParams }: PageProps<"/assets/[assetI
       </div>
     </div>
   );
-}
-
-function Fact({ label, icon: Icon, children }: { label: string; icon?: typeof MapPin; children: React.ReactNode }) {
-  const empty = children === null || children === undefined || children === "";
-  return (
-    <div className="space-y-1">
-      <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        {Icon ? <Icon className="size-3.5" aria-hidden /> : null}
-        {label}
-      </dt>
-      <dd className={cn("text-sm", empty && "text-muted-foreground")}>{empty ? "Not recorded" : children}</dd>
-    </div>
-  );
-}
-
-function formatValue(field: AssetFieldView): string {
-  if (field.value === null) return "Not recorded";
-  switch (field.type) {
-    case "boolean":
-      return field.value ? "Yes" : "No";
-    case "number":
-      return typeof field.value === "number" ? formatNumber(field.value) : String(field.value);
-    case "date":
-      return formatCalendarDate(String(field.value));
-    default:
-      return String(field.value);
-  }
 }
 
 function AssetSkeleton() {
