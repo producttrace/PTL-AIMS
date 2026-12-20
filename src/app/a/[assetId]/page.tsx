@@ -17,6 +17,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { AssetHistory } from "@/components/asset/asset-history";
+import { RecordEventActions } from "@/components/asset/record-event-actions";
 import { Fact } from "@/components/asset/fact";
 import { formatFieldValue } from "@/components/asset/field-value";
 import { AssetStatusBadge } from "@/components/asset-status-badge";
@@ -33,6 +34,10 @@ import { canRegisterAssets } from "@/lib/assets/permissions";
 import { getAssetDetail } from "@/lib/assets/store";
 import { toAssetView, type AssetView } from "@/lib/assets/view";
 import { serverEnv } from "@/lib/env";
+import { verifyEventChain } from "@/lib/history/hash-chain";
+import { canSeeCosts, recordableEventTypes } from "@/lib/history/events";
+import { toEventViews } from "@/lib/history/view";
+import { listEntries } from "@/lib/lists/store";
 import { currentUser } from "@/lib/session";
 import { assetScanPath } from "@/lib/scan-url";
 
@@ -71,6 +76,11 @@ async function ScanProfile({ params }: Pick<PageProps<"/a/[assetId]">, "params">
   // Only what this viewer may see leaves the server.
   const view = toAssetView(detail.record, detail.fields, viewer);
   const signedIn = viewer !== "public";
+  // Public viewers get no events and no chain details, only the "last verified" date above.
+  const events = toEventViews(detail.events, viewer);
+  const chain = view.canSeeHistory ? verifyEventChain(detail.events) : null;
+  const recordTypes = recordableEventTypes(viewer);
+  const locations = recordTypes.length ? await listEntries(db(), "location") : [];
 
   return (
     <div className="space-y-6">
@@ -115,9 +125,31 @@ async function ScanProfile({ params }: Pick<PageProps<"/a/[assetId]">, "params">
 
       {signedIn ? <WhereAndWho view={view} /> : <PublicActions assetId={view.assetId} />}
 
+      {user && recordTypes.length ? (
+        <section aria-labelledby="record-heading" className="space-y-2">
+          <h2 id="record-heading" className="text-sm font-medium">
+            Record what you see
+          </h2>
+          <RecordEventActions
+            assetId={view.assetId}
+            types={recordTypes}
+            locations={locations}
+            defaults={{
+              condition: view.condition,
+              status: view.status,
+              currentLocationId: detail.currentLocationId,
+              custodianName: view.custodian?.name ?? null,
+              custodianContact: view.custodian?.contact ?? null,
+            }}
+            canEnterCost={canSeeCosts(viewer)}
+            side="bottom"
+          />
+        </section>
+      ) : null}
+
       {user ? (
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button asChild size="lg" className="h-11 flex-1">
+          <Button asChild variant="outline" size="lg" className="h-11 flex-1">
             <Link href="/scan">
               <ScanLine /> Scan another
             </Link>
@@ -137,7 +169,7 @@ async function ScanProfile({ params }: Pick<PageProps<"/a/[assetId]">, "params">
         </div>
       ) : null}
 
-      {view.canSeeHistory ? (
+      {view.canSeeHistory && chain ? (
         <Card className="rounded-xl shadow-sm">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base font-medium">
@@ -146,7 +178,7 @@ async function ScanProfile({ params }: Pick<PageProps<"/a/[assetId]">, "params">
             <CardDescription>Append-only. Each entry is sealed with a hash of the one before it.</CardDescription>
           </CardHeader>
           <CardContent>
-            <AssetHistory events={detail.events} />
+            <AssetHistory events={events} chain={chain} />
           </CardContent>
         </Card>
       ) : null}
