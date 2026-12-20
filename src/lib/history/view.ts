@@ -1,4 +1,5 @@
 import { formatKes } from "@/lib/format";
+import { describePosition, formatCoordinates, positionFromPayload } from "@/lib/geo/position";
 import type { Viewer } from "@/lib/roles";
 import type { EventType } from "./event-types";
 import {
@@ -72,6 +73,7 @@ export function toEventView(event: EventRecord, viewer: Exclude<Viewer, "public"
       if (text(p.templateName)) details.push({ label: "Template", value: `${text(p.templateName)} (version ${p.templateVersion})` });
       if (text(core.homeLocation)) details.push({ label: "Home location", value: text(core.homeLocation)! });
       details.push({ label: "Custodian", value: text(core.custodianName) ?? "None" });
+      details.push(...positionDetails(p.position));
       // Template values and acquisition data stay out of the timeline; the profile shows them by role.
       return { ...base, title: "Registered", details };
     }
@@ -80,10 +82,14 @@ export function toEventView(event: EventRecord, viewer: Exclude<Viewer, "public"
         ...base,
         title: changes.currentLocation || changes.condition ? "Verified, with changes" : "Verified",
         summary: `Seen at ${text(p.location) ?? "its location"} in ${conditionLabel(String(p.condition)).toLowerCase()} condition.`,
-        details: changeDetails(changes),
+        details: [...changeDetails(changes), ...positionDetails(p.position)],
       };
     case "move":
-      return { ...base, title: `Moved to ${text(p.location) ?? "a new location"}`, details: changeDetails(changes) };
+      return {
+        ...base,
+        title: `Moved to ${text(p.location) ?? "a new location"}`,
+        details: [...changeDetails(changes), ...positionDetails(p.position)],
+      };
     case "assign": {
       const name = text(p.custodianName);
       return {
@@ -105,6 +111,13 @@ export function toEventView(event: EventRecord, viewer: Exclude<Viewer, "public"
       };
     }
   }
+}
+
+/** The pin an event recorded, if any. History is technician-and-up only, like positions. */
+function positionDetails(value: unknown): EventDetail[] {
+  const position = positionFromPayload(value);
+  if (!position) return [];
+  return [{ label: "Pinned at", value: `${formatCoordinates(position)} · ${describePosition(position)}` }];
 }
 
 function changeDetails(changes: EventChanges): EventDetail[] {

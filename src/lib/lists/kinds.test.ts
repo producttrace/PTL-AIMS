@@ -16,6 +16,15 @@ describe("addListEntrySchema", () => {
   });
 });
 
+describe("addListEntrySchema pins", () => {
+  it("lets a location carry a map pin, rounded, but not a department", () => {
+    const parsed = addListEntrySchema.parse({ kind: "location", name: "Nakuru field office", coordinates: { lat: -0.28490012, lng: 36.0711 } });
+    expect(parsed.coordinates).toEqual({ lat: -0.2849, lng: 36.0711 });
+    expect(addListEntrySchema.safeParse({ kind: "department", name: "ICT", coordinates: { lat: 0, lng: 0 } }).success).toBe(false);
+    expect(addListEntrySchema.safeParse({ kind: "location", name: "Mars", coordinates: { lat: 95, lng: 0 } }).success).toBe(false);
+  });
+});
+
 describe("coreFieldsSchema department and location", () => {
   const base = { name: "Chair", category: "Furniture", condition: "good", status: "active" };
 

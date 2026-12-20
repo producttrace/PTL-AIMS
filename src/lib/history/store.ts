@@ -2,6 +2,7 @@ import { asc, desc, eq } from "drizzle-orm";
 import { assetEvents, assets, locations, users } from "@/db/schema";
 import type { Database } from "@/db/types";
 import { parseAssetId } from "@/lib/asset-id";
+import { positionColumns } from "@/lib/geo/columns";
 import { getListEntry } from "@/lib/lists/store";
 import type { Viewer } from "@/lib/roles";
 import { computeEventHash, GENESIS_HASH, verifyEventChain, type ChainCheck, type StoredEvent } from "./hash-chain";
@@ -102,9 +103,10 @@ export async function recordEvent(
     await tx.insert(assetEvents).values({ ...event, prevHash, hash });
 
     // No state change without an event, and both land together or not at all.
+    const { position, ...columns } = plan.update;
     await tx
       .update(assets)
-      .set({ ...plan.update, updatedAt: occurredAt })
+      .set({ ...columns, ...(position !== undefined ? positionColumns(position, occurredAt) : {}), updatedAt: occurredAt })
       .where(eq(assets.assetId, assetId));
 
     return { ok: true, sequence: event.sequence, hash };

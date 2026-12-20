@@ -6,6 +6,7 @@ import { ArrowLeft, Building2, CircleCheck, ClipboardPen, FileClock, LayoutTempl
 import { AssetHistory } from "@/components/asset/asset-history";
 import { RecordEventActions } from "@/components/asset/record-event-actions";
 import { Fact } from "@/components/asset/fact";
+import { AssetMap } from "@/components/map/asset-map";
 import { formatFieldValue } from "@/components/asset/field-value";
 import { AssetStatusBadge } from "@/components/asset-status-badge";
 import { CopyButton } from "@/components/copy-button";
@@ -150,6 +151,24 @@ async function AssetProfile({ params, searchParams }: PageProps<"/assets/[assetI
             </CardContent>
           </Card>
 
+          {view.location ? (
+            <Card className="rounded-xl shadow-sm">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base font-medium">
+                  <MapPin className="size-4 text-muted-foreground" aria-hidden /> Where it is
+                </CardTitle>
+                <CardDescription>{view.location.current}. Technicians and the asset office only.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {view.location.map ? (
+                  <AssetMap map={view.location.map} locationName={view.location.current} />
+                ) : (
+                  <NoMapYet canPinSites={canRegisterAssets(user.role)} />
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
+
           <Card className="rounded-xl shadow-sm">
             <CardHeader>
               <CardTitle className="text-base font-medium">{detail.template.name} details</CardTitle>
@@ -216,6 +235,7 @@ async function AssetProfile({ params, searchParams }: PageProps<"/assets/[assetI
                     currentLocationId: detail.currentLocationId,
                     custodianName: view.custodian?.name ?? null,
                     custodianContact: view.custodian?.contact ?? null,
+                    mapPoint: view.location?.map?.point ?? null,
                   }}
                   canEnterCost={canSeeCosts(user.role)}
                   className="sm:grid sm:grid-cols-2 lg:grid-cols-1"
@@ -240,6 +260,24 @@ async function AssetProfile({ params, searchParams }: PageProps<"/assets/[assetI
         </div>
       </div>
     </div>
+  );
+}
+
+function NoMapYet({ canPinSites }: { canPinSites: boolean }) {
+  return (
+    <p className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">
+      Not on the map yet. Verify it with &ldquo;Use my location&rdquo; to pin its exact spot
+      {canPinSites ? (
+        <>
+          , or{" "}
+          <Link href="/lists" className="font-medium text-foreground underline underline-offset-4">
+            pin its location
+          </Link>{" "}
+          on the list
+        </>
+      ) : null}
+      .
+    </p>
   );
 }
 

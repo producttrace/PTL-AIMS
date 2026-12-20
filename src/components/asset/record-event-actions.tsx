@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { Controller, useForm, type Control, type FieldValues, type Path, type Resolver } from "react-hook-form";
+import { Controller, useForm, useWatch, type Control, type FieldValues, type Path, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BadgeCheck, CircleAlert, Loader2, MapPin, UserRoundCheck, Wrench, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ASSET_CONDITIONS, CONDITION_LABELS, STATUS_LABELS, type AssetCondition, type AssetStatus } from "@/lib/assets/core";
 import {
@@ -26,8 +28,15 @@ import {
   verifyInputSchema,
   type RecordableEventType,
 } from "@/lib/history/events";
+import type { Coordinates, Position } from "@/lib/geo/position";
 import type { ListEntry } from "@/lib/lists/store";
 import { cn } from "@/lib/utils";
+
+// Leaflet needs the browser; the map loads only when a verify or move form opens.
+const LocationPicker = dynamic(() => import("@/components/map/location-picker").then((m) => m.LocationPicker), {
+  ssr: false,
+  loading: () => <Skeleton className="h-80 w-full rounded-lg" />,
+});
 
 type Defaults = {
   condition: AssetCondition;
@@ -35,6 +44,8 @@ type Defaults = {
   currentLocationId: string;
   custodianName: string | null;
   custodianContact: string | null;
+  /** Where the asset was last seen on the map, if this viewer may know: a starting point for the pin. */
+  mapPoint?: Coordinates | null;
 };
 
 type Props = {
@@ -164,11 +175,16 @@ function EventForm({
   const form = useForm<FormValues>({ resolver, mode: "onTouched", defaultValues });
   const { register, control, handleSubmit, formState, setError } = form;
   const err = (name: string) => formState.errors[name]?.message as string | undefined;
+  const [position, setPosition] = useState<Position | null>(null);
+  const canPin = type === "verify" || type === "move";
+  const locationId = useWatch({ control, name: "locationId" });
+  const chosen = canPin ? locations.find((l) => l.id === locationId) : undefined;
+  const site = chosen?.coordinates ? { name: chosen.name, coordinates: chosen.coordinates } : null;
 
   const onSubmit = handleSubmit((values) => {
     setFormError(null);
     startTransition(async () => {
-      const result = await recordEventAction(assetId, values);
+      const result = await recordEventAction(assetId, canPin && position ? { ...values, position } : values);
       if (!result.ok) {
         setFormError(result.error);
         for (const [name, message] of Object.entries(result.fieldErrors ?? {})) setError(name, { message });
@@ -243,6 +259,23 @@ function EventForm({
             <SelectField control={control} name="conditionAfter" label="Condition after" options={conditionOptions} error={err("conditionAfter")} required />
           </div>
         </>
+      ) : null}
+
+      {canPin ? (
+        <FormField
+          id="event-position"
+          label={type === "verify" ? "Exact spot" : "Exact spot at the new location"}
+          help={null}
+          aside={<span className="text-xs text-muted-foreground">Optional</span>}
+        >
+          <LocationPicker
+            id="event-position"
+            value={position}
+            onChange={setPosition}
+            site={site}
+            fallbackCenter={type === "verify" ? defaults.mapPoint : null}
+          />
+        </FormField>
       ) : null}
 
       {type !== "maintain" ? (

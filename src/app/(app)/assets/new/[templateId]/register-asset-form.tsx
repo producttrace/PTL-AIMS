@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Controller, useForm, type FieldPath, type Resolver } from "react-hook-form";
+import { Controller, useForm, useWatch, type FieldPath, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleAlert, Fingerprint, Loader2, PlusCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -16,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   ASSET_CONDITIONS,
   ASSET_STATUSES,
@@ -26,8 +28,15 @@ import {
   type CoreFieldsInput,
 } from "@/lib/assets/core";
 import { buildValuesSchema, type FieldDefinition } from "@/lib/templates/fields";
+import type { Position } from "@/lib/geo/position";
 import type { ListEntry } from "@/lib/lists/store";
 import { registerAssetAction } from "../../actions";
+
+// Leaflet needs the browser.
+const LocationPicker = dynamic(() => import("@/components/map/location-picker").then((m) => m.LocationPicker), {
+  ssr: false,
+  loading: () => <Skeleton className="h-80 w-full rounded-lg" />,
+});
 
 type Props = {
   templateId: string;
@@ -76,6 +85,10 @@ export function RegisterAssetForm({ templateId, templateVersion, templateName, t
     },
   });
   const { register, control, handleSubmit, formState, setError } = form;
+  const [position, setPosition] = useState<Position | null>(null);
+  const homeLocationId = useWatch({ control, name: "core.homeLocationId" });
+  const home = locations.find((l) => l.id === homeLocationId);
+  const homeSite = home?.coordinates ? { name: home.name, coordinates: home.coordinates } : null;
   // The template's own category first, then the standard ones.
   const categoryOptions = useMemo(
     () => [...new Set([defaultCategory, ...SUGGESTED_CATEGORIES])].map((c): [string, string] => [c, c]),
@@ -90,7 +103,13 @@ export function RegisterAssetForm({ templateId, templateVersion, templateName, t
     setFormError(null);
     startTransition(async () => {
       try {
-        const result = await registerAssetAction({ templateId, templateVersion, core: values.core, values: values.values });
+        const result = await registerAssetAction({
+          templateId,
+          templateVersion,
+          core: values.core,
+          values: values.values,
+          ...(position ? { position } : {}),
+        });
         if (result.ok) {
           toast.success(`Registered ${result.assetId}`);
           router.push(`/assets/${result.assetId}?registered=1`);
@@ -194,6 +213,14 @@ export function RegisterAssetForm({ templateId, templateVersion, templateName, t
               aside: <VisibilityBadge visibility="technician" short />,
             })}
             {text("core.acquisitionDate", "Acquisition date", { type: "date", help: "When the organisation got it." })}
+            <FormField
+              id="asset-position"
+              label="Exact spot on the map"
+              className="sm:col-span-2"
+              aside={<VisibilityBadge visibility="technician" short />}
+            >
+              <LocationPicker id="asset-position" value={position} onChange={setPosition} site={homeSite} />
+            </FormField>
           </CardContent>
         </Card>
       </div>

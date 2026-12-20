@@ -10,7 +10,9 @@ import { canManageLists } from "@/lib/lists/permissions";
 import { LIST_LABELS, listEntries, type ListEntry, type ListKind } from "@/lib/lists/store";
 import { ROLES } from "@/lib/roles";
 import { requireRole } from "@/lib/session";
+import { formatCoordinates } from "@/lib/geo/position";
 import { AddListEntryForm } from "./add-list-entry-form";
+import { LocationPinDialog } from "./location-pin-dialog";
 
 export const metadata: Metadata = { title: "Departments and locations" };
 
@@ -35,7 +37,7 @@ async function Lists() {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <ListCard kind="department" icon={Building2} entries={departments} description="The department that owns an asset." />
-      <ListCard kind="location" icon={MapPin} entries={locations} description="Buildings, rooms, stores and sites where assets live." />
+      <ListCard kind="location" icon={MapPin} entries={locations} description="Buildings, rooms, stores and sites where assets live. Pin each on the map so technicians can find it." />
     </div>
   );
 }
@@ -56,8 +58,14 @@ function ListCard({ kind, icon: Icon, entries, description }: { kind: ListKind; 
         {entries.length ? (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {entries.map((e) => (
-              <li key={e.id} className="px-3 py-2.5 text-sm">
-                {e.name}
+              <li key={e.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <span className="min-w-0">
+                  {e.name}
+                  {kind === "location" && e.coordinates ? (
+                    <span className="block font-mono text-xs text-muted-foreground">{formatCoordinates(e.coordinates)}</span>
+                  ) : null}
+                </span>
+                {kind === "location" ? <LocationPinDialog id={e.id} name={e.name} coordinates={e.coordinates ?? null} /> : null}
               </li>
             ))}
           </ul>

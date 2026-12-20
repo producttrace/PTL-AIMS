@@ -64,4 +64,19 @@ describe("toEventViews", () => {
     expect(maintain.title).toBe("Repair");
     expect(maintain.details).toContainEqual({ label: "Status", value: "In maintenance → In use" });
   });
+
+  it("shows where a verify or move was pinned, to signed-in roles only", () => {
+    const pinned: EventRecord = {
+      id: "e3",
+      sequence: 3,
+      type: "verify",
+      payload: { location: "Room 304", condition: "good", position: { lat: -1.298547, lng: 36.814921, accuracyM: 9, source: "device" }, changes: {} },
+      actorName: "Tabitha Technician",
+      occurredAt: at("2026-11-28T07:50:00Z"),
+      hash: "c".repeat(64),
+    };
+    const [verify] = toEventViews([...events, pinned], "technician");
+    expect(verify.details).toContainEqual({ label: "Pinned at", value: "-1.298547, 36.814921 · Device GPS, ±9 m" });
+    expect(toEventViews([pinned], "public")).toEqual([]);
+  });
 });

@@ -7,6 +7,8 @@ import { formatAssetId, parseAssetId } from "@/lib/asset-id";
 import { computeEventHash, GENESIS_HASH } from "@/lib/history/hash-chain";
 import { getAssetEvents, type HistoryEvent } from "@/lib/history/store";
 import { buildValuesSchema, compactValues, type FieldDefinition, type TemplateValues } from "@/lib/templates/fields";
+import { positionColumns, positionFromColumns } from "@/lib/geo/columns";
+import { positionSchema, type Coordinates, type Position } from "@/lib/geo/position";
 import { getListEntry } from "@/lib/lists/store";
 import { coreFieldsSchema, type CoreFields } from "./core";
 import type { AssetRecord } from "./view";
@@ -25,6 +27,8 @@ export const registerAssetSchema = z.object({
   templateVersion: z.number().int().positive(),
   core: coreFieldsSchema,
   values: z.record(z.string(), z.unknown()),
+  /** Where exactly it is, from the device's GPS or a pin placed by hand. Optional. */
+  position: positionSchema.optional(),
 });
 
 export type RegisterAssetInput = z.input<typeof registerAssetSchema>;
@@ -41,6 +45,7 @@ export type RegisterEventPayload = {
   /** Core fields as entered, plus the list names they pointed at, so history reads on its own. */
   core: CoreFields & { department: string; homeLocation: string };
   values: TemplateValues;
+  position?: Position;
 };
 
 export async function registerAsset(
@@ -52,7 +57,7 @@ export async function registerAsset(
 ): Promise<RegisterAssetResult> {
   const parsed = registerAssetSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Check the highlighted fields.", fieldErrors: flatten(parsed.error, "core") };
-  const { templateId, templateVersion, core } = parsed.data;
+  const { templateId, templateVersion, core, position } = parsed.data;
 
   const [template] = await db.select().from(templates).where(eq(templates.id, templateId)).limit(1);
   if (!template) return { ok: false, error: "That template no longer exists." };
@@ -111,6 +116,7 @@ export async function registerAsset(
       custodianContact: core.custodianContact ?? null,
       acquisitionDate: core.acquisitionDate ?? null,
       templateValues: values,
+      ...(position ? positionColumns(position, occurredAt) : {}),
       registeredById: actorId,
       createdAt: occurredAt,
       updatedAt: occurredAt,
@@ -122,6 +128,7 @@ export async function registerAsset(
       templateName: version.name,
       core: { ...core, department: department.name, homeLocation: homeLocation.name },
       values,
+      position,
     };
     const event = { assetId, sequence: 1, type: "register" as const, payload, actorId, occurredAt };
     await tx.insert(assetEvents).values({
@@ -217,7 +224,11 @@ export async function getAssetDetail(db: Database, rawAssetId: string): Promise<
       template: templates,
       department: departments.name,
       homeLocation: homeLocation.name,
+      homeLat: homeLocation.latitude,
+      homeLng: homeLocation.longitude,
       currentLocation: currentLocation.name,
+      currentLat: currentLocation.latitude,
+      currentLng: currentLocation.longitude,
     })
     .from(assets)
     .innerJoin(
@@ -252,6 +263,9 @@ export async function getAssetDetail(db: Database, rawAssetId: string): Promise<
       templateValues: asset.templateValues,
       createdAt: asset.createdAt,
       lastVerifiedAt: lastVerifiedAt(events),
+      position: positionFromColumns(asset),
+      currentSite: siteCoordinates(row.currentLat, row.currentLng),
+      homeSite: siteCoordinates(row.homeLat, row.homeLng),
     },
     template: {
       id: template.id,
@@ -264,6 +278,10 @@ export async function getAssetDetail(db: Database, rawAssetId: string): Promise<
     events,
     currentLocationId: asset.currentLocationId,
   };
+}
+
+function siteCoordinates(lat: number | null, lng: number | null): Coordinates | null {
+  return lat === null || lng === null ? null : { lat, lng };
 }
 
 /** The time of the latest "verify" event, or null if the asset was never verified. */

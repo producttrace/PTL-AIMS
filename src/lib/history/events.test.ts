@@ -46,7 +46,8 @@ describe("planEvent", () => {
       viewer: "technician",
       location: KISUMU,
     });
-    expect(plan.ok && plan.update).toEqual({ currentLocationId: KISUMU.id, condition: "fair" });
+    // Found somewhere else with no new pin: the old pin no longer applies.
+    expect(plan.ok && plan.update).toEqual({ currentLocationId: KISUMU.id, condition: "fair", position: null });
     expect(plan.ok && plan.payload.changes).toEqual({
       currentLocation: { from: ROOM_304.name, to: KISUMU.name },
       condition: { from: "good", to: "fair" },
@@ -104,6 +105,46 @@ describe("planEvent", () => {
     expect(
       planEvent(retired, parse({ type: "verify", locationId: ROOM_304.id, condition: "good" }), { viewer: "admin", location: ROOM_304 }).ok,
     ).toBe(true);
+  });
+});
+
+describe("positions on verify and move", () => {
+  const PIN = { lat: -1.2985301234, lng: 36.8149, accuracyM: 8.4, source: "device" };
+
+  it("verify with a GPS fix pins the asset and records the fix in the payload, rounded", () => {
+    const plan = planEvent(state, parse({ type: "verify", locationId: ROOM_304.id, condition: "good", position: PIN }), {
+      viewer: "technician",
+      location: ROOM_304,
+    });
+    const expected = { lat: -1.29853, lng: 36.8149, accuracyM: 8, source: "device" };
+    expect(plan.ok && plan.payload).toMatchObject({ position: expected });
+    expect(plan.ok && plan.update).toEqual({ position: expected });
+  });
+
+  it("verify in the same place without a pin keeps the old pin", () => {
+    const plan = planEvent(state, parse({ type: "verify", locationId: ROOM_304.id, condition: "good" }), {
+      viewer: "technician",
+      location: ROOM_304,
+    });
+    expect(plan.ok && "position" in plan.update).toBe(false);
+  });
+
+  it("move without a pin clears the old one; with a pin, replaces it", () => {
+    const without = planEvent(state, parse({ type: "move", locationId: KISUMU.id }), { viewer: "technician", location: KISUMU });
+    expect(without.ok && without.update.position).toBeNull();
+    const withPin = planEvent(state, parse({ type: "move", locationId: KISUMU.id, position: { lat: -0.1022, lng: 34.7617, source: "map" } }), {
+      viewer: "technician",
+      location: KISUMU,
+    });
+    expect(withPin.ok && withPin.update.position).toEqual({ lat: -0.1022, lng: 34.7617, source: "map" });
+  });
+
+  it("rejects coordinates off the globe and unknown sources", () => {
+    const bad = (position: unknown) => recordEventInputSchema.safeParse({ type: "move", locationId: KISUMU.id, position }).success;
+    expect(bad({ lat: 91, lng: 0, source: "device" })).toBe(false);
+    expect(bad({ lat: 0, lng: -181, source: "device" })).toBe(false);
+    expect(bad({ lat: 0, lng: 0, source: "guess" })).toBe(false);
+    expect(bad({ lat: "-1.2", lng: 36.8, source: "map" })).toBe(false);
   });
 });
 
