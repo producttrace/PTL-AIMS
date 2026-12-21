@@ -86,6 +86,12 @@ Keep this honest with a test: `src/app/theme-tokens.test.ts` reads `globals.css`
 
 Never rely on colour alone. Every status pairs colour with an icon and a word ("Verified", "Chain intact", "Overdue").
 
+## Logo
+
+- The PTL logo (red and yellow tiled globe with black "PTL") lives at `public/brand/ptl-logo.png` and is shown through `PtlMark` (`src/components/ptl-mark.tsx`) everywhere the brand appears.
+- In the app it sits on a small `label-paper` tile with a hairline ring, in both themes, so the black lettering stays legible in dark mode. Never recolour or invert it.
+- App icons, the favicon and the iOS icon are generated from the same file (`src/app/icon.tsx`, `src/app/apple-icon.tsx`): the logo on white, with margin for maskable icons.
+
 ## Typography
 
 | Class | Use |

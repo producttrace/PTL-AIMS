@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { Label } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
@@ -29,9 +30,8 @@ export function QrLabel({ label, className }: { label: Label; className?: string
       </svg>
       <figcaption className="flex min-w-0 flex-1 flex-col justify-between py-[2.2mm] pr-[2mm]">
         <span className="flex items-center gap-[1mm]">
-          <span className="inline-flex h-[3.4mm] items-center rounded-[0.6mm] bg-brand-red px-[0.8mm] text-[1.9mm] leading-none font-bold tracking-tight text-brand-red-foreground">
-            PTL
-          </span>
+          {/* The label is always paper white, so the logo needs no backing here. */}
+          <Image src="/brand/ptl-logo.png" alt="PTL" width={40} height={40} className="size-[6.5mm]" />
           <span className="text-[1.7mm] leading-none font-medium tracking-wide uppercase">Asset</span>
         </span>
         <span className="font-mono text-[3mm] leading-none font-semibold tracking-tight">{label.assetId}</span>
